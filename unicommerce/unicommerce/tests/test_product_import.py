@@ -4,7 +4,7 @@ import frappe
 import responses
 from ecommerce_core.ecommerce_core.doctype.ecommerce_item import ecommerce_item
 
-from unicommerce.product_sync import UnicommerceProductImportAdapter
+from unicommerce.product_import import UnicommerceProductImportAdapter
 from unicommerce.unicommerce.constants import MODULE_NAME
 from unicommerce.unicommerce.tests.test_client import TestCaseApiClient
 

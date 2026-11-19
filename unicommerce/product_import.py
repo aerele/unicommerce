@@ -1,4 +1,4 @@
-"""Product Sync adapter for the shared Ecommerce Core page."""
+"""Product Sync adapter for the shared Ecommerce Core page (create-only import)."""
 
 from __future__ import annotations
 
