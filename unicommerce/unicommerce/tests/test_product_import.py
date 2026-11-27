@@ -1,6 +1,7 @@
 import copy
 import dataclasses
 import json
+from typing import ClassVar
 from unittest.mock import patch
 
 import frappe
@@ -26,6 +27,7 @@ SEARCH_PAGE = {
 		{"skuCode": "SKU-002", "name": None, "enabled": True},
 	],
 }
+
 
 class ProductImportTestCase(TestCaseApiClient):
 	"""Runs every test against a clean slate for TEST_SKUS and undoes its writes afterwards.
@@ -160,7 +162,7 @@ class TestUnicommerceProductSyncRunner(ProductImportTestCase):
 	"""The shared Core runner driving the Unicommerce adapter end to end (HTTP mocked)."""
 
 	RUNNER_SKU = "UNI-RUNNER-2"
-	SKUS = list(ProductImportTestCase.TEST_SKUS)
+	SKUS: ClassVar[list] = list(ProductImportTestCase.TEST_SKUS)
 
 	def setUp(self):
 		super().setUp()
@@ -219,7 +221,9 @@ class TestUnicommerceProductSyncRunner(ProductImportTestCase):
 			result = self.run_selected(self.SKUS)
 
 		self.assertEqual("Partial Success", result["status"])
-		self.assertEqual((2, 1, [self.RUNNER_SKU]), (result["created"], result["failed"], result["failed_ids"]))
+		self.assertEqual(
+			(2, 1, [self.RUNNER_SKU]), (result["created"], result["failed"], result["failed_ids"])
+		)
 		self.assert_imported("TITANIUM_WATCH")
 		self.assert_imported("MC-100")
 		self.assertFalse(frappe.db.exists("Item", self.RUNNER_SKU))
@@ -232,7 +236,9 @@ class TestUnicommerceProductSyncRunner(ProductImportTestCase):
 		self.responses.add(responses.POST, SEARCH_URL, status=503)
 		self.responses.add(responses.POST, SEARCH_URL, status=200, json=SEARCH_PAGE)
 
-		with patch.object(runner, "sleep") as sleep, patch("unicommerce.unicommerce.api_client.create_unicommerce_log"):
+		with patch.object(runner, "sleep") as sleep, patch(
+			"unicommerce.unicommerce.api_client.create_unicommerce_log"
+		):
 			page = runner._fetch_products_page_with_retry(self.provider)
 
 		self.assertEqual(["SKU-001", "SKU-002"], [p["id"] for p in page["products"]])
@@ -243,7 +249,9 @@ class TestUnicommerceProductSyncRunner(ProductImportTestCase):
 		"""requirement: a 400 is deterministic and surfaces immediately with its status code"""
 		self.responses.add(responses.POST, SEARCH_URL, status=400)
 
-		with patch.object(runner, "sleep") as sleep, patch("unicommerce.unicommerce.api_client.create_unicommerce_log"):
+		with patch.object(runner, "sleep") as sleep, patch(
+			"unicommerce.unicommerce.api_client.create_unicommerce_log"
+		):
 			with self.assertRaises(requests.HTTPError) as ctx:
 				runner._fetch_products_page_with_retry(self.provider)
 

@@ -121,7 +121,11 @@ class UnicommerceAPIClient:
 			# also disable logging must not commit mid-transaction.
 			if log_error or not raise_errors:
 				create_unicommerce_log(
-					status="Error", response_data=data, request_data=request_data, message=message, make_new=True
+					status="Error",
+					response_data=data,
+					request_data=request_data,
+					message=message,
+					make_new=True,
 				)
 
 		return data, status
