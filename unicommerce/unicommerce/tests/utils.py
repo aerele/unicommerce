@@ -28,7 +28,7 @@ def allow_repeated_line_items(fn):
 
 class TestCase(IntegrationTestCase):
 	config: ClassVar = {
-		"is_enabled": 1,
+		"enable_unicommerce": 1,
 		"enable_inventory_sync": 1,
 		"use_stock_entry_for_grn": 1,
 		"vendor_code": "ERP",

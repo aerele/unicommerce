@@ -18,7 +18,8 @@ paymentsbranch=${PAYMENTS_BRANCH:-${githubbranch%"-hotfix"}}
 
 # Standalone Unicommerce requires ecommerce_core (same org; override via env if needed)
 ECOMMERCE_CORE_REPO=${ECOMMERCE_CORE_REPO:-"https://github.com/aerele/ecommerce-core.git"}
-ECOMMERCE_CORE_BRANCH=${ECOMMERCE_CORE_BRANCH:-$githubbranch}
+# Stacked on ecommerce-core PR #12 until it merges; revert to $githubbranch after.
+ECOMMERCE_CORE_BRANCH=${ECOMMERCE_CORE_BRANCH:-"feat/ecommerce-pages"}
 
 git clone "https://github.com/${frappeuser}/frappe" --branch "${frappebranch}" --depth 1
 bench init --skip-assets --frappe-path ~/frappe --python "$(which python)" frappe-bench

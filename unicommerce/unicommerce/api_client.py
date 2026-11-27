@@ -64,7 +64,15 @@ class UnicommerceAPIClient:
 		params: JsonDict | None = None,
 		files: JsonDict | None = None,
 		log_error=True,
+		raise_errors: bool = False,
 	) -> tuple[JsonDict, bool]:
+		"""Call the Unicommerce API and return ``(data, successful)``.
+
+		``raise_errors=True`` re-raises the original ``requests`` exception (after the optional
+		error log) instead of returning ``(None, False)``, so callers such as the shared Product
+		Sync retry can inspect ``HTTPError.response.status_code``. With ``log_error=False`` and
+		``raise_errors=True`` nothing is logged (logs commit, which breaks callers' savepoints).
+		"""
 		if headers is None:
 			headers = {}
 
@@ -93,6 +101,8 @@ class UnicommerceAPIClient:
 		except Exception:
 			if log_error:
 				create_unicommerce_log(status="Error", make_new=True)
+			if raise_errors:
+				raise
 			return None, False
 
 		if method == "GET" and "application/json" not in response.headers.get("content-type"):
@@ -107,22 +117,67 @@ class UnicommerceAPIClient:
 			body = f"body:  {req.body.decode('utf-8')}"
 			request_data = "\n\n".join([url, body])
 			message = ", ".join(cstr(error["message"]) for error in data.errors)
-			create_unicommerce_log(
-				status="Error", response_data=data, request_data=request_data, message=message, make_new=True
-			)
+			# Legacy callers (raise_errors=False) always log here; opt-in raising callers that
+			# also disable logging must not commit mid-transaction.
+			if log_error or not raise_errors:
+				create_unicommerce_log(
+					status="Error",
+					response_data=data,
+					request_data=request_data,
+					message=message,
+					make_new=True,
+				)
 
 		return data, status
 
-	def get_unicommerce_item(self, sku: str, log_error=True) -> JsonDict | None:
+	def get_unicommerce_item(self, sku: str, log_error=True, raise_errors: bool = False) -> JsonDict | None:
 		"""Get Unicommerce item data for specified SKU code.
 
 		ref: https://documentation.unicommerce.com/docs/itemtype-get.html
 		"""
 		item, status = self.request(
-			endpoint="/services/rest/v1/catalog/itemType/get", body={"skuCode": sku}, log_error=log_error
+			endpoint="/services/rest/v1/catalog/itemType/get",
+			body={"skuCode": sku},
+			log_error=log_error,
+			raise_errors=raise_errors,
 		)
 		if status:
 			return item
+
+	def search_item_types(
+		self,
+		keyword: str | None = None,
+		start: int = 0,
+		length: int = 20,
+	) -> JsonDict | None:
+		"""Search the item type catalog, one page at a time.
+
+		Returns the raw response (``elements`` and ``totalRecords`` when the API
+		supplies it), or None when the API reports an unsuccessful body. HTTP and
+		connection errors are re-raised (status code intact) so the shared Product
+		Sync runner can retry transient failures.
+
+		ref: https://documentation.unicommerce.com/docs/search-itemtype.html
+		"""
+
+		body: JsonDict = {
+			"keyword": keyword,
+			"searchOptions": {
+				"displayStart": start,
+				"displayLength": length,
+				"getCount": True,
+			},
+		}
+
+		# remove None values.
+		body = {k: v for k, v in body.items() if v is not None}
+
+		response, status = self.request(
+			endpoint="/services/rest/v1/product/itemType/search", body=body, raise_errors=True
+		)
+
+		if status:
+			return response
 
 	def create_update_item(self, item_dict: JsonDict, update=False) -> tuple[JsonDict, bool]:
 		"""Create/update item on unicommerce.
