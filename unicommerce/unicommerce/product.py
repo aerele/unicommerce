@@ -55,15 +55,8 @@ def import_product_from_unicommerce(sku: str, client: UnicommerceAPIClient = Non
 	response = client.get_unicommerce_item(sku)
 
 	try:
-		if not response:
-			frappe.throw(_("Unicommerce item not found"))
-
-		item = response["itemTypeDTO"]
-		if _check_and_match_existing_item(item):
+		if _import_item(sku, response):
 			return
-
-		item_dict = _create_item_dict(item)
-		ecommerce_item.create_ecommerce_item(MODULE_NAME, integration_item_code=sku, item_dict=item_dict)
 	except Exception as e:
 		create_unicommerce_log(
 			status="Failure",
@@ -81,6 +74,31 @@ def import_product_from_unicommerce(sku: str, client: UnicommerceAPIClient = Non
 			response_data=response,
 			make_new=True,
 		)
+
+
+def _import_product(sku: str, client: UnicommerceAPIClient) -> None:
+	"""Import one SKU without logging, committing or rolling back; raises on any failure.
+
+	Used by the shared Product Sync runner, which wraps each product in a savepoint:
+	a commit or rollback here (Unicommerce logs commit) would destroy that savepoint.
+	HTTP errors are re-raised with their status code so the runner can retry them.
+	"""
+	response = client.get_unicommerce_item(sku, log_error=False, raise_errors=True)
+	_import_item(sku, response)
+
+
+def _import_item(sku: str, response: JsonDict | None) -> bool:
+	"""Create the ERPNext item for a fetched SKU; True when it matched an existing item instead."""
+	if not response:
+		frappe.throw(_("Unicommerce item not found"))
+
+	item = response["itemTypeDTO"]
+	if _check_and_match_existing_item(item):
+		return True
+
+	item_dict = _create_item_dict(item)
+	ecommerce_item.create_ecommerce_item(MODULE_NAME, integration_item_code=sku, item_dict=item_dict)
+	return False
 
 
 def _create_item_dict(uni_item):

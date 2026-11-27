@@ -10,7 +10,7 @@ from frappe.utils import cint
 
 from unicommerce.unicommerce.api_client import UnicommerceAPIClient
 from unicommerce.unicommerce.constants import MODULE_NAME, SETTINGS_DOCTYPE
-from unicommerce.unicommerce.product import import_product_from_unicommerce
+from unicommerce.unicommerce.product import _import_product
 
 
 class UnicommerceProductImportAdapter(ProductImportAdapter):
@@ -64,14 +64,14 @@ class UnicommerceProductImportAdapter(ProductImportAdapter):
 		return cint(total) if total is not None else 0
 
 	def sync_product(self, product_id: str) -> dict:
-		# The importer only creates (existing mappings short-circuit inside
-		# create_ecommerce_item), so an already synced SKU is a no-op sync.
-		was_synced = ecommerce_item.is_synced(MODULE_NAME, integration_item_code=product_id)
-		import_product_from_unicommerce(product_id, client=self.client)
-		return {
-			"action": "skipped" if was_synced else "created",
-			"item_code": product_id,
-		}
+		# Create-only import: an already synced SKU is skipped without an API call.
+		# Runs inside the runner's per-product savepoint, so nothing here may commit
+		# or roll back (hence _import_product, not the logging legacy wrapper).
+		if ecommerce_item.is_synced(MODULE_NAME, integration_item_code=product_id):
+			return {"action": "skipped", "item_code": product_id}
+
+		_import_product(product_id, self.client)
+		return {"action": "created", "item_code": product_id}
 
 	def _search(self, keyword: str | None = None, start: int = 0, length: int = 20) -> dict:
 		response = self.client.search_item_types(keyword=keyword, start=start, length=length)
